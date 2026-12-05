@@ -9,6 +9,9 @@ from rest_framework.authtoken.models import Token
 from events.models import Event
 from plants.models import Plant
 
+from django.conf import settings
+from django.test import TestCase
+
 
 def later(days=2):
     return timezone.now() + timedelta(days=days)
@@ -205,3 +208,18 @@ class EventTokenAPITests(EventAPITestCase):
         self.client.credentials(HTTP_AUTHORIZATION="Token not-a-real-token")
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, 401)
+
+class ApiDocsAndThrottleTests(TestCase):
+    def test_schema_lists_the_events_api(self):
+        response = self.client.get(reverse('api_schema'))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('/events/api/', response.content.decode())
+
+    def test_swagger_page_loads(self):
+        response = self.client.get(reverse('api_docs'))
+        self.assertEqual(response.status_code, 200)
+
+    def test_throttling_is_on(self):
+        rates = settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']
+        self.assertIn('anon', rates)
+        self.assertIn('user', rates)
