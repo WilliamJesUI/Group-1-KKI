@@ -3,6 +3,7 @@ import base64
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import Profile, ProfileImage
@@ -28,10 +29,11 @@ class RegisterAPITests(APITestCase):
     def test_register_creates_user_profile_and_logs_in(self):
         response = self.client.post(reverse("profile:api_register"), register_data(), format="json")
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.data["username"], "ben")
-        self.assertEqual(response.data["email"], "ben@example.com")
+        self.assertEqual(response.data["user"]["username"], "ben")
+        self.assertEqual(response.data["user"]["email"], "ben@example.com")
         self.assertTrue(Profile.objects.filter(user__username="ben").exists())
-        # logged in: the session works for the next request
+        self.assertIn("token", response.data)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {response.data['token']}")
         self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 200)
 
     def test_password_is_not_in_the_response(self):
@@ -88,14 +90,16 @@ class LoginLogoutAPITests(APITestCase):
     def test_login_with_right_password(self):
         response = self.client.post(reverse("profile:api_login"), {"username": "ben", "password": GOOD_PASSWORD}, format="json")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["username"], "ben")
+        self.assertEqual(response.data["user"]["username"], "ben")
+        self.assertIn("token", response.data)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {response.data['token']}")
         self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 200)
 
     def test_login_with_wrong_password(self):
         response = self.client.post(reverse("profile:api_login"), {"username": "ben", "password": "nope"}, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertIn("Wrong username or password", str(response.data["non_field_errors"][0]))
-        self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 403)
+        self.assertIn(self.client.get(reverse("profile:api_my_profile")).status_code, (401, 403))
 
     def test_login_with_unknown_username(self):
         response = self.client.post(reverse("profile:api_login"), {"username": "ghost", "password": "x"}, format="json")
@@ -108,23 +112,24 @@ class LoginLogoutAPITests(APITestCase):
         response = self.client.post(reverse("profile:api_login"), {"username": "ben", "password": GOOD_PASSWORD}, format="json")
         self.assertEqual(response.status_code, 400)
 
-    def test_logout_ends_the_session(self):
-        self.client.login(username="ben", password=GOOD_PASSWORD)
+    def test_logout_revokes_the_token(self):
+        token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
         self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 200)
         response = self.client.post(reverse("profile:api_logout"))
         self.assertEqual(response.status_code, 204)
-        self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 401)
 
-    def test_session_cookie_from_the_website_works_for_the_api(self):
-        # logging in on the HTML page also logs in the API, because both use the Django session
+    def test_session_cookie_from_the_website_does_not_authenticate_the_api(self):
         self.client.post(reverse("profile:login"), {"username": "ben", "password": GOOD_PASSWORD})
-        self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 401)
 
 
 class ProfileAPITests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user("ben", "ben@example.com", GOOD_PASSWORD)
-        self.client.force_authenticate(self.user)
+        self.token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
         self.url = reverse("profile:api_my_profile")
 
     def test_my_profile_needs_login(self):
@@ -238,13 +243,15 @@ class PublicProfileAPITests(APITestCase):
         self.assertFalse(response.data["is_owner"])
 
     def test_another_logged_in_user_does_not_see_the_email_either(self):
-        self.client.force_authenticate(User.objects.create_user("ann", "ann@example.com", GOOD_PASSWORD))
+        other = User.objects.create_user("ann", "ann@example.com", GOOD_PASSWORD)
+        other_token = Token.objects.create(user=other)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {other_token.key}")
         response = self.client.get(self.url)
         self.assertIsNone(response.data["email"])
         self.assertFalse(response.data["is_owner"])
 
     def test_the_owner_sees_the_email(self):
-        self.client.force_authenticate(self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {Token.objects.create(user=self.user).key}")
         response = self.client.get(self.url)
         self.assertEqual(response.data["email"], "ben@example.com")
         self.assertTrue(response.data["is_owner"])
@@ -260,7 +267,8 @@ class PublicProfileAPITests(APITestCase):
 class DeleteAccountAPITests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user("ben", "ben@example.com", GOOD_PASSWORD)
-        self.client.force_authenticate(self.user)
+        self.token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
         self.url = reverse("profile:api_my_profile")
 
     def test_wrong_password_keeps_the_account(self):
@@ -280,10 +288,13 @@ class DeleteAccountAPITests(APITestCase):
         self.assertFalse(Profile.objects.exists())
 
 
-class CSRFTests(APITestCase):
-    def test_logged_in_browser_session_needs_the_csrf_token_to_change_things(self):
-        User.objects.create_user("ben", "ben@example.com", GOOD_PASSWORD)
-        client = APIClient(enforce_csrf_checks=True)
-        client.login(username="ben", password=GOOD_PASSWORD)
-        response = client.patch(reverse("profile:api_my_profile"), {"bio": "x"}, format="json")
-        self.assertEqual(response.status_code, 403)
+class TokenAuthenticationTests(APITestCase):
+    def test_protected_api_rejects_requests_without_token(self):
+        response = self.client.get(reverse("profile:api_my_profile"))
+        self.assertEqual(response.status_code, 401)
+
+    def test_protected_api_accepts_valid_token(self):
+        user = User.objects.create_user("ben", "ben@example.com", GOOD_PASSWORD)
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        self.assertEqual(self.client.get(reverse("profile:api_my_profile")).status_code, 200)
