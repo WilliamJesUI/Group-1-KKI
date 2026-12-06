@@ -22,7 +22,6 @@ async function createQuestion(event) {
 
             showToast('Question posted', 'It is now live in the community.');
             questionForm.reset();
-<<<<<<< HEAD
             document.getElementById('ask-question-modal').hidePopover();
 
             // Only count it once the server said it worked
@@ -39,21 +38,6 @@ async function createQuestion(event) {
         showToast('Network error', 'Please check your connection and try again.', 'error');
     } finally {
         submitButton.disabled = false;
-=======
-            if (window.reloadQuestionCards) {
-                window.reloadQuestionCards();
-            }
-    } catch (error) {
-        console.error('Error creating question:', error);
-    } finally {
-        submitButton.disabled = false;
-        window.reloadQuestionCards();
-        window.refreshPopularPlants()
-        document.getElementById('ask-question-modal').hidePopover();
-        
-        const n = Number(document.getElementById('questions-asked-card').innerHTML);
-        document.getElementById('questions-asked-card').innerHTML = n + 1; 
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     }
 }
 

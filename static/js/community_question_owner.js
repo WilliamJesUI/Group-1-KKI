@@ -41,11 +41,7 @@
 
     if (deleteBtn) {
         deleteBtn.addEventListener('click', async () => {
-<<<<<<< HEAD
             if (!await confirmDelete({ title: 'Delete this question?', message: "This can't be undone." })) return;
-=======
-            if (!confirm('Delete this question? This cannot be undone.')) return;
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
             deleteBtn.disabled = true;
             try {
                 const response = await fetch(deleteBtn.dataset.endpoint, {

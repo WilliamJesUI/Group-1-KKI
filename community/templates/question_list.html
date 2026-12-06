@@ -1,9 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-<<<<<<< HEAD
 {% block title %}Community - Grow Your Garden{% endblock title %}
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
 {% block meta %}
 <style type="text/tailwindcss">
@@ -43,11 +40,7 @@
                         {% if user.is_authenticated %}
                         <button type="button" popovertarget="ask-question-modal" class="mt-4 rounded-full border-2 border-ink bg-brand px-6 py-3 text-[15px] font-extrabold text-white hover:bg-brand-hover transition duration-150 ease-out active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100">Ask a question</button>
                         {% else %}
-<<<<<<< HEAD
                         <a href="{% url 'profile:login' %}" class="mt-4 inline-block rounded-full border-2 border-ink bg-brand px-6 py-3 text-[15px] font-extrabold text-white hover:bg-brand-hover transition duration-150 ease-out active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100">Log in to ask a question</a>
-=======
-                        <a href="#" class="mt-4 inline-block rounded-full border-2 border-ink bg-brand px-6 py-3 text-[15px] font-extrabold text-white hover:bg-brand-hover transition duration-150 ease-out active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100">Log in to ask a question</a>
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
                         {% endif %}
                     </div>
                 </div>
@@ -57,20 +50,13 @@
         <div class="lg:col-start-1">
             <form id="question-search-form" method="get" autocomplete="off">
                 <input type="hidden" name="filter" value="{{ selected_filter }}">
-<<<<<<< HEAD
                 <input type="hidden" name="plant" value="{{ selected_plant }}">
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
                 <div class="flex flex-wrap items-center gap-3">
                     <input id="question-search" name="q" type="search" placeholder="Search questions or plants…" class="min-w-0 flex-1 rounded-full border-2 border-ink bg-white px-5 py-3">
                     <div id="question-filter-pills" class="flex flex-wrap items-center gap-[7px]">
                         {% for value, label in question_filters %}
                         {% if value != "mine" or user.is_authenticated %}
-<<<<<<< HEAD
                         <a href="?filter={{ value }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}{% if selected_plant %}&amp;plant={{ selected_plant|urlencode }}{% endif %}" data-filter="{{ value }}"
-=======
-                        <a href="?filter={{ value }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}" data-filter="{{ value }}"
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
                             {% if value == selected_filter %}aria-current="page"{% endif %}
                             class="rounded-full border-2 border-ink bg-surface px-4 py-2 text-xs font-bold leading-[1.2] hover:bg-brand-tint aria-[current=page]:bg-brand-soft transition duration-150 ease-out active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100">{{ label }}</a>
                         {% endif %}

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
@@ -487,8 +486,3 @@ class PlantTagLinkTest(CommunityTestCase):
     def test_question_page_tag_links_to_plant_page(self):
         response = self.client.get(reverse("community:show_question_thread", args=[self.basil_question.id]))
         self.assertContains(response, 'href="/encyclopedia/test-basil/"')
-=======
-from django.test import TestCase
-
-# Create your tests here.
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b

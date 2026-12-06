@@ -54,17 +54,35 @@ INSTALLED_APPS = [
     'community',
     'events',
     'accounts',
-<<<<<<< HEAD
     'achievements',
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     'plants',
     'encyclopedia',
     'home',
     'rest_framework',
     'rest_framework.authtoken',
     'corsheaders',
+    'drf_spectacular',
 ]
+
+REST_FRAMEWORK = {
+    # Auto API docs at /api/docs/ (Swagger)
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    # Rate limiting: too many requests get 429 Too Many Requests
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '1000/hour',
+        'user': '5000/hour',
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Grow Your Garden API',
+    'DESCRIPTION': 'REST API for the Grow Your Garden mobile app',
+    'VERSION': '1.0.0',
+}
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
@@ -172,7 +190,6 @@ TREFLE_TOKEN = os.getenv('TREFLE_TOKEN', '')
 
 LOGIN_URL = 'profile:login'
 LOGIN_REDIRECT_URL = 'profile:show_profile'
-<<<<<<< HEAD
 LOGOUT_REDIRECT_URL = 'profile:login'
 
 # Local Flutter Web development
@@ -180,6 +197,3 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
     r"^http://localhost:\d+$",
     r"^http://127\.0\.0\.1:\d+$",
 ]
-=======
-LOGOUT_REDIRECT_URL = 'profile:login'
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b

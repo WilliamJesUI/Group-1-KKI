@@ -1,6 +1,5 @@
 from django.urls import path
 
-<<<<<<< HEAD
 from accounts.api_views import (
     LoginAPIView,
     LogoutAPIView,
@@ -8,8 +7,6 @@ from accounts.api_views import (
     PublicProfileAPIView,
     RegisterAPIView,
 )
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 from accounts.views import DeleteAccountView, EditProfileView, LoginView, LogoutView, ProfileImageView, ProfileView, RegisterView
 
 # app_name is "profile" (not "accounts") on purpose: the navbar in templates/header.html lights up the Profile tab
@@ -28,7 +25,6 @@ urlpatterns = [
     # Uploaded photos (see ProfileImageView)
     path('profile/<str:username>/picture/', ProfileImageView.as_view(kind='avatar'), name='picture'),
     path('profile/<str:username>/banner/', ProfileImageView.as_view(kind='banner'), name='banner'),
-<<<<<<< HEAD
 
     # JSON API (Django REST Framework), see accounts/api_views.py
     path('api/register/', RegisterAPIView.as_view(), name='api_register'),
@@ -36,6 +32,4 @@ urlpatterns = [
     path('api/logout/', LogoutAPIView.as_view(), name='api_logout'),
     path('api/profile/', MyProfileAPIView.as_view(), name='api_my_profile'),
     path('api/profile/<str:username>/', PublicProfileAPIView.as_view(), name='api_profile'),
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 ]

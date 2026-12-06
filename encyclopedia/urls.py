@@ -1,11 +1,10 @@
-from django.urls import include, path
+from django.urls import path
 
 from . import views
 
 app_name = "encyclopedia"
 
 urlpatterns = [
-    path("api/v1/", include("encyclopedia.api_urls")),
     path("", views.encyclopedia, name="index"),
     path("collection/", views.my_collection, name="collection"),
     path("collection/create/", views.create_collection, name="create_collection"),

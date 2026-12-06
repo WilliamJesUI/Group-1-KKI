@@ -3,13 +3,9 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
-<<<<<<< HEAD
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.auth.models import User
 from django.db.models import Count
-=======
-from django.contrib.auth.models import User
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
@@ -77,15 +73,9 @@ def format_count(number):
 # All photos are already credited in docs/CREDITS.md (Garden posts and Plants rows).
 DEMO_STATS = (12, 1200, 8, 6)
 DEMO_BADGES = [
-<<<<<<< HEAD
     {"name": "First sprout", "tone": "bg-brand-soft", "icon": "img/icons/ach-sprout.svg"},
     {"name": "Green thumb", "tone": "bg-pink", "icon": "img/icons/ach-award.svg"},
     {"name": "Event regular", "tone": "bg-lilac", "icon": "img/icons/ach-calendar-lg.svg"},
-=======
-    {"name": "First sprout", "color": "green"},
-    {"name": "Green thumb", "color": "pink"},
-    {"name": "Event regular", "color": "lilac"},
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 ]
 DEMO_SNAPSHOTS = [
     {"image_url": "https://images.pexels.com/photos/6314416/pexels-photo-6314416.jpeg?auto=compress&cs=tinysrgb&w=800", "likes": 128, "caption": "Balcony tomatoes"},
@@ -100,7 +90,6 @@ def demo_data_on():
 
 
 def get_profile_stats(user):
-<<<<<<< HEAD
     # The four numbers in the stats bar. Garden posts and appreciations come from the Garden app, achievements
     # from the Achievements app. Plants growing is 0 until that module is connected, for example:
     #   plants_growing = UserPlant.objects.filter(user=user).count()
@@ -113,17 +102,6 @@ def get_profile_stats(user):
     appreciations = Post.likes.through.objects.filter(post__author=user).count()
     # Only badges the user has pressed "Claim badge" for count, same as on the Achievements page
     achievements = ClaimedBadge.objects.filter(user=user, status="APPROVED").count()
-=======
-    # The four numbers in the stats bar. The Garden, Achievements and Encyclopedia modules are not merged yet,
-    # so for now everything is 0. When a module lands, replace its 0 with a real count, for example:
-    #   garden_posts   = GardenPost.objects.filter(author=user).count()
-    #   appreciations  = Like.objects.filter(post__author=user).count()
-    #   achievements   = UserAchievement.objects.filter(user=user, is_verified=True).count()
-    #   plants_growing = UserPlant.objects.filter(user=user).count()
-    garden_posts = 0
-    appreciations = 0
-    achievements = 0
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     plants_growing = 0
     if demo_data_on():
         garden_posts, appreciations, achievements, plants_growing = DEMO_STATS
@@ -136,7 +114,6 @@ def get_profile_stats(user):
 
 
 def get_recent_badges(user):
-<<<<<<< HEAD
     # The 3 badges this user claimed most recently, for "Recent badges". The template reads badge.name,
     # badge.tone (the background class of the icon square) and badge.icon (a path inside static/),
     # the same things the Achievements page shows for a milestone.
@@ -177,23 +154,6 @@ class ProfileView(TemplateView):
             return redirect_to_login(request.get_full_path())
         return super().dispatch(request, *args, **kwargs)
 
-=======
-    # Up to 3 items for "Recent badges". The template reads badge.name and badge.color ("green", "pink" or "lilac").
-    # TODO: fill from the Achievement module, e.g. the user's 3 newest unlocked achievements.
-    return DEMO_BADGES if demo_data_on() else []
-
-
-def get_garden_snapshots(user):
-    # Up to 4 items for the "My garden" grid. The template reads snapshot.image_url, snapshot.likes
-    # and snapshot.caption (used as the alt text). TODO: fill from the Garden module, e.g. the user's 4 newest posts.
-    return DEMO_SNAPSHOTS if demo_data_on() else []
-
-
-class ProfileView(LoginRequiredMixin, TemplateView):
-    # /profile/ shows the logged-in user. /profile/<username>/ shows someone else (that is what "Share profile" copies).
-    template_name = "accounts/profile.html"
-
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         username = self.kwargs.get("username")

@@ -1,9 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-<<<<<<< HEAD
 {% block title %}{{ question.title }} - Grow Your Garden{% endblock title %}
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
 {% block meta %}
 <style type="text/tailwindcss">
@@ -65,11 +62,8 @@
         {% include "related_questions_container.html" %}
         {% if user.is_authenticated and question.author_id == user.id %}
             {% include 'question_edit_delete_card.html' %}
-<<<<<<< HEAD
         {% elif user.is_staff %}
             {% include 'question_moderator_card.html' %}
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         {% endif %}
     </aside>
 </div>

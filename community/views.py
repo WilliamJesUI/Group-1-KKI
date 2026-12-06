@@ -6,10 +6,7 @@ from django.views.decorators.http import require_POST
 from django.db.models import Count, Q, Exists, OuterRef, Count, Case, When, Value, IntegerField
 from django.contrib import messages 
 from plants.models import Plant
-<<<<<<< HEAD
 from growyourgarden.permissions import can_delete, is_moderator
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
 
 # Create your views here.
@@ -43,16 +40,10 @@ def show_questions(request):
 
     questions = (
         Question.objects
-<<<<<<< HEAD
         .select_related("plant", "author__profile")
         .filter(Q(title__icontains=query) | Q(plant__name__icontains=query))
         # distinct=True: with two Counts in one query, each would otherwise count the other's rows too
         .annotate(answer_count=Count("answers", distinct=True), vote_count=Count("voters", distinct=True))
-=======
-        .select_related("plant")
-        .filter(Q(title__icontains=query) | Q(plant__name__icontains=query))
-        .annotate(answer_count=Count("answers"))
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     )
 
 
@@ -102,20 +93,13 @@ def popular_plants_ajax(request):
             Plant.objects
             .annotate(question_count=Count("questions"))
             .filter(question_count__gt=0)
-<<<<<<< HEAD
             .order_by("-question_count", "name")[:5]
-=======
-            .order_by("-question_count", "name")[:25]
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         )
 
     context = {
         "popular_plants" : popular_plants,
-<<<<<<< HEAD
         # Keeps the chosen plant highlighted after the box refreshes
         "selected_plant": request.GET.get("plant", "").strip(),
-=======
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     }
     return render(request, "popular_plants_container.html", context)
 
@@ -188,12 +172,8 @@ def create_question_ajax(request):
         question.author = request.user
         save_question_from_form(question, form)
         return JsonResponse({"url" : reverse("community:show_questions")}, status=201)
-<<<<<<< HEAD
     first_error = next(iter(form.errors.values()))[0]
     return JsonResponse({"message": first_error, "errors": form.errors.get_json_data()}, status=400)
-=======
-    return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
 @require_POST
 def update_question_ajax(request, question_id):
@@ -237,19 +217,12 @@ def delete_question_ajax(request, question_id):
     except Question.DoesNotExist:
         return JsonResponse({"message": "Question not found."}, status=404)
 
-<<<<<<< HEAD
     # The author and moderators (staff) can delete. Moderators can't edit someone else's question though.
     if not can_delete(request.user, question.author):
         return JsonResponse({"message": "You can only delete your own questions."}, status=403)
 
     # Authors can't delete once someone answered, but a moderator can still remove the whole thread (spam etc.)
     if question.answers.count() > 0 and not is_moderator(request.user):
-=======
-    if question.author_id != request.user.id:
-        return JsonResponse({"message": "You can only delete your own questions."}, status=403)
-
-    if question.answers.count() > 0:
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         return JsonResponse(
             {"message": "This question already has answers, so it can't be deleted."},
             status=409,
@@ -281,11 +254,7 @@ def vote_question_ajax(request, question_id):
 @require_POST
 def create_answer_ajax(request, question_id):
     if not request.user.is_authenticated:
-<<<<<<< HEAD
         return JsonResponse({"message" : "Please log in to answer!"}, status=403)
-=======
-        return JsonResponse({"message" : "Please log in to ask a question!"}, status=403)
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
     try:
         question = Question.objects.get(id=question_id)
@@ -299,12 +268,8 @@ def create_answer_ajax(request, question_id):
         answer.question = question
         save_answer_from_form(answer, form)
         return JsonResponse({"url" : reverse("community:show_question_thread", args=[question.id])}, status=201)
-<<<<<<< HEAD
     first_error = next(iter(form.errors.values()))[0]
     return JsonResponse({"message": first_error, "errors": form.errors.get_json_data()}, status=400)
-=======
-    return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
 
 @require_POST
@@ -338,12 +303,8 @@ def delete_answer_ajax(request, answer_id):
     except Answer.DoesNotExist:
         return JsonResponse({"message": "Answer not found."}, status=404)
 
-<<<<<<< HEAD
     # The author and moderators (staff) can delete
     if not can_delete(request.user, answer.author):
-=======
-    if answer.author_id != request.user.id:
->>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         return JsonResponse({"message": "You can only delete your own answers."}, status=403)
 
     answer.delete()
