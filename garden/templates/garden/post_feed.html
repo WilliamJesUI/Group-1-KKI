@@ -35,13 +35,7 @@
             </h3>
 
             <p class="text-sm text-ink-soft">
-                Nobody has posted about
-                {% if selected_plant %}
-                    {{ selected_plant.name }}
-                {% else %}
-                    {{ selected_filter }}
-                {% endif %}
-                yet.
+                Nobody has posted about {% if selected_plant %}{{ selected_plant.name }}{% else %}{{ selected_filter }}{% endif %} yet.
             </p>
 
             <a
