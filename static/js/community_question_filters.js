@@ -14,7 +14,10 @@
 
     const pills = document.querySelectorAll('#question-filter-pills [data-filter]');
     const filterInput = searchForm.querySelector('input[name="filter"]');
+<<<<<<< HEAD
     const plantInput = searchForm.querySelector('input[name="plant"]');
+=======
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     const DEFAULT_FILTER = 'latest';
 
     let latestRequest = 0; // so an old, slow response can't replace newer cards
@@ -26,10 +29,13 @@
         if (query) {
             params.set('q', query);
         }
+<<<<<<< HEAD
         // Keep the plant from the Popular Plants box, so search and pills stay inside that plant
         if (plantInput && plantInput.value) {
             params.set('plant', plantInput.value);
         }
+=======
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         return '?' + params.toString();
     }
 
@@ -56,6 +62,7 @@
         }
     }
 
+<<<<<<< HEAD
 
     // Remember the chosen plant and highlight it in the Popular Plants box
     function showPlant(slug) {
@@ -72,6 +79,8 @@
         });
     }
 
+=======
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     // history: 'push' adds a back-button step, 'replace' changes the current one, 'none' leaves it
     async function loadCards(filter, query, history) {
         const url = buildUrl(filter, query);
@@ -120,6 +129,7 @@
         loadCards(params.get('filter') || DEFAULT_FILTER, params.get('q') || '', 'push');
     });
 
+<<<<<<< HEAD
     // Clicks on a plant in the Popular Plants box: show that plant's questions without a reload.
     // Clicking the plant that's already chosen shows every question again.
     document.addEventListener('click', (event) => {
@@ -134,6 +144,8 @@
         loadCards(filterInput.value, searchInput.value.trim(), 'push');
     });
 
+=======
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
     // Typing: wait 300ms after the user stops, so we don't send a request per letter
     searchInput.addEventListener('input', () => {
         updatePillLinks(searchInput.value.trim()); // pills keep the typed text right away
@@ -153,7 +165,10 @@
     // Back/forward button: load the cards for the URL we went back to
     window.addEventListener('popstate', () => {
         const params = new URLSearchParams(window.location.search);
+<<<<<<< HEAD
         showPlant(params.get('plant') || '');
+=======
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         loadCards(params.get('filter') || DEFAULT_FILTER, params.get('q') || '', 'none');
     });
 

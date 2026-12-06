@@ -1,6 +1,10 @@
 const answerForm = document.getElementById('answer-form');
+<<<<<<< HEAD
 // Guests don't get the answer form, so there is nothing to set up for them.
 const ANSWER_QUESTION_ENDPOINT = answerForm ? answerForm.dataset.endpoint : null;
+=======
+const ANSWER_QUESTION_ENDPOINT = answerForm.dataset.endpoint;
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
 async function createAnswer(event) {
     event.preventDefault();

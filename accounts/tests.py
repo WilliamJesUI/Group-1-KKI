@@ -88,6 +88,7 @@ class ProfilePageTests(TestCase):
         self.assertContains(response, "@ben")
 
     def test_edit_profile_saves_changes(self):
+<<<<<<< HEAD
         from plants.models import Plant
 
         plant = Plant.objects.create(name="Test Tomato", slug="test-tomato-save")
@@ -95,11 +96,21 @@ class ProfilePageTests(TestCase):
         response = self.client.post(reverse("profile:edit_profile"), {
             "bio": "Learning composting", "location": "South Jakarta",
             "favorite_plant": plant.pk, "growing_style": "Balcony garden",
+=======
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("profile:edit_profile"), {
+            "bio": "Learning composting", "location": "South Jakarta",
+            "favorite_plant": "Cherry Tomato", "growing_style": "Balcony garden",
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
             "profile_picture": "", "cover_image": "",
         })
         self.assertRedirects(response, reverse("profile:show_profile"))
         profile = Profile.objects.get(user=self.user)
+<<<<<<< HEAD
         self.assertEqual(profile.favorite_plant, plant)
+=======
+        self.assertEqual(profile.favorite_plant, "Cherry Tomato")
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         self.assertEqual(profile.growing_style, "Balcony garden")
 
     def test_edit_profile_refuses_http_image_links(self):
@@ -181,7 +192,11 @@ class AvatarTests(TestCase):
         self.assertEqual(Profile.objects.get(user=self.user).avatar_color, color)
 
     def test_initials(self):
+<<<<<<< HEAD
         self.assertEqual(self.user.profile.initials, "A")
+=======
+        self.assertEqual(self.user.profile.initials, "AL")
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         self.user.first_name = "Ana Hill"
         self.user.save()
         self.assertEqual(Profile.objects.get(user=self.user).initials, "AH")
@@ -238,7 +253,11 @@ class AvatarTagTests(TestCase):
         user = User.objects.create_user("ala", "ala@example.com", PASSWORD)
         html = self.render("{% avatar u %}", u=user)
         self.assertIn(user.profile.avatar_bg_class, html)
+<<<<<<< HEAD
         self.assertIn(">A<", html)
+=======
+        self.assertIn("AL", html)
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
 
     def test_avatar_tag_shows_the_picture_when_there_is_one(self):
         user = User.objects.create_user("ala", "ala@example.com", PASSWORD)
@@ -251,6 +270,7 @@ class AvatarTagTests(TestCase):
     def test_filters_give_the_same_color_as_the_profile(self):
         user = User.objects.create_user("ala", "ala@example.com", PASSWORD)
         html = self.render("{{ u|avatar_bg_class }} {{ u|avatar_initials }}", u=user)
+<<<<<<< HEAD
         self.assertEqual(html, f"{user.profile.avatar_bg_class} A")
 
 
@@ -454,3 +474,6 @@ class EditProfileLookTests(TestCase):
         for name in ("location", "growing_style", "favorite_plant", "display_name"):
             self.assertIn("h-11", form.fields[name].widget.attrs["class"])
             self.assertNotIn("h-12", form.fields[name].widget.attrs["class"])
+=======
+        self.assertEqual(html, f"{user.profile.avatar_bg_class} AL")
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b

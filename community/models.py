@@ -15,7 +15,11 @@ class Question(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     voters = models.ManyToManyField(User)
     plant = models.ForeignKey(
+<<<<<<< HEAD
         "plants.Plant",
+=======
+        "plants.Plant",            # change "plants" to the app that holds Plant
+>>>>>>> f805ebd8c86fe4dec50bdc09a9154d4fae159c3b
         on_delete=models.SET_NULL,
         null=True,
         blank=True,                # the tag is optional
