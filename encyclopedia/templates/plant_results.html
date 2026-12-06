@@ -1,0 +1,31 @@
+{% load static %}
+{% comment %}
+The filter pills, "Showing X of Y plants" and the plant cards.
+Used by encyclopedia.html, and sent on its own (?partial=1) when encyclopedia_search.js asks for new results
+while you type or click a pill. Needs the same context as encyclopedia.html.
+{% endcomment %}
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-3"><div class="flex flex-wrap items-center gap-2">
+    {# Category pills, a divider, then level pills. Each link keeps the other filters (filter_url in views.py). #}
+    {% for pill in category_pills %}
+    <a href="{{ pill.url }}" data-plant-filter {% if pill.active %}aria-current="page"{% endif %} class="rounded-full border-2 border-ink px-4 py-1.5 text-xs font-bold transition duration-150 ease-out hover:bg-brand-soft-hover active:scale-[0.97] motion-reduce:active:scale-100 {% if pill.active %}bg-brand-soft{% else %}bg-white{% endif %}">{{ pill.label }}</a>
+    {% endfor %}
+    <span class="hidden h-[34px] w-0.5 rounded-full bg-ink/35 sm:block" aria-hidden="true"></span>
+    {% for pill in difficulty_pills %}
+    <a href="{{ pill.url }}" data-plant-filter {% if pill.active %}aria-current="page"{% endif %} aria-label="{{ pill.label }} level{% if pill.active %}, tap again to show every level{% endif %}" class="rounded-full border-2 border-ink px-4 py-1.5 text-xs font-bold transition duration-150 ease-out hover:bg-brand-soft-hover active:scale-[0.97] motion-reduce:active:scale-100 {% if pill.active %}bg-brand-soft{% else %}bg-white{% endif %}">{{ pill.label }}</a>
+    {% endfor %}
+  </div>
+  <p class="text-[11px] text-ink-soft">Showing {{ result_count }} of {{ plant_count }} plants</p>
+  </div>
+  <div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {% for plant in plants %}
+    {% include "plant_card.html" %}
+    {% empty %}
+    <div class="rounded-xl border-2 border-ink bg-white p-8 text-center sm:col-span-2 lg:col-span-3">
+      <p class="font-display text-xl">No plants found</p>
+      <p class="mt-2 text-sm text-ink-soft">Try a different name or category.</p>
+      <a href="{% url 'encyclopedia:index' %}" class="mt-4 inline-block rounded-full border-2 border-ink bg-brand-soft px-4 py-2 text-sm font-bold">Clear filters</a>
+    </div>
+    {% endfor %}
+  </div>
+</div>

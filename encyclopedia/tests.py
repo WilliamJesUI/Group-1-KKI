@@ -8,6 +8,8 @@ from django.test import RequestFactory, TestCase
 from django.utils import timezone
 from django.urls import reverse
 
+from community.models import Answer, Question
+from events.models import Event
 from plants.models import Plant
 from .models import PlantCollection, SavedPlant
 from .views import PLANT_TIPS, _require_authenticated, care_guide_for
@@ -17,6 +19,9 @@ class EncyclopediaTestData(TestCase):
     """Shared fixtures for the Encyclopedia view and collection tests."""
 
     def setUp(self):
+        # The plants migration already loads the real plant list, so clear it
+        # so these tests only see their own test plants (and slugs don't clash)
+        Plant.objects.all().delete()
         self.user = User.objects.create_user(
             username="gardener",
             password="test-password-123",
@@ -169,6 +174,71 @@ class EncyclopediaDirectoryTests(EncyclopediaTestData):
         )
         self.assertEqual(response.context["result_count"], 3)
 
+
+    def test_level_pills_keep_the_other_filters(self):
+        response = self.client.get(self.index_url, {"q": "a", "category": "herbs"})
+        pills = {pill["label"]: pill for pill in response.context["difficulty_pills"]}
+        # Only basil is a herb with "a" in it, so only "Easy" gets a pill
+        self.assertEqual(list(pills), ["Easy"])
+        self.assertFalse(pills["Easy"]["active"])
+        self.assertEqual(pills["Easy"]["url"], "?q=a&category=herbs&difficulty=easy")
+
+    def test_clicking_the_active_level_again_turns_it_off(self):
+        response = self.client.get(self.index_url, {"category": "herbs", "difficulty": "easy"})
+        pills = {pill["label"]: pill for pill in response.context["difficulty_pills"]}
+        self.assertTrue(pills["Easy"]["active"])
+        self.assertEqual(pills["Easy"]["url"], "?category=herbs")
+
+    def test_category_pills_keep_the_level_and_search(self):
+        response = self.client.get(self.index_url, {"q": "to", "difficulty": "medium"})
+        pills = {pill["label"]: pill for pill in response.context["category_pills"]}
+        self.assertEqual(pills["All"]["url"], "?q=to&difficulty=medium")
+        self.assertEqual(pills["Vegetable"]["url"], "?q=to&category=vegetables&difficulty=medium")
+        self.assertTrue(pills["All"]["active"])
+
+    def test_other_level_pills_stay_when_one_is_picked(self):
+        # Picking "Hard" must not hide the Easy and Medium pills
+        response = self.client.get(self.index_url, {"difficulty": "hard"})
+        labels = [pill["label"] for pill in response.context["difficulty_pills"]]
+        self.assertEqual(labels, ["Easy", "Medium", "Hard"])
+        self.assertEqual(list(response.context["plants"]), [self.flower])
+
+    def test_search_form_keeps_category_and_level(self):
+        response = self.client.get(self.index_url, {"category": "flowers", "difficulty": "hard"})
+        self.assertContains(response, '<input type="hidden" name="category" value="flowers">', html=True)
+        self.assertContains(response, '<input type="hidden" name="difficulty" value="hard">', html=True)
+    
+    def test_partial_sends_only_the_results(self):
+        response = self.client.get(self.index_url, {"q": "basil", "partial": "1"})
+        self.assertTemplateUsed(response, "plant_results.html")
+        self.assertTemplateNotUsed(response, "encyclopedia.html")
+        self.assertContains(response, "Sweet Basil")
+        self.assertNotContains(response, "What should you grow next?")
+
+    def test_full_page_loads_the_live_search_script(self):
+        response = self.client.get(self.index_url)
+        self.assertTemplateUsed(response, "plant_results.html")
+        self.assertContains(response, "js/encyclopedia_search.js")
+
+    def test_page_url_leaves_out_partial(self):
+        # "Save to collection" sends you back here, so it must be the full page, not just the results
+        response = self.client.get(self.index_url, {"q": "basil", "category": "herbs", "partial": "1"})
+        self.assertEqual(response.context["page_url"], "/encyclopedia/?q=basil&category=herbs")
+
+    def test_empty_category_lights_up_all(self):
+        # The search form always sends category=, which means every category
+        response = self.client.get(self.index_url, {"q": "", "category": "", "difficulty": ""})
+        pills = {pill["label"]: pill for pill in response.context["category_pills"]}
+        self.assertTrue(pills["All"]["active"])
+        self.assertEqual(response.context["result_count"], 3)
+
+    def test_difficulty_badge_color_matches_level(self):
+        self.assertEqual(self.basil.difficulty_badge_class, "bg-brand-soft")
+        self.assertEqual(self.tomato.difficulty_badge_class, "bg-butter")
+        self.assertEqual(self.flower.difficulty_badge_class, "bg-pink")
+        self.assertEqual(Plant(difficulty="").difficulty_badge_class, "bg-brand-soft")
+
+
     def test_authenticated_directory_shows_owned_collections_and_saved_ids(self):
         self.client.force_login(self.user)
         self.collection.plants.add(self.basil)
@@ -200,10 +270,10 @@ class EncyclopediaDirectoryTests(EncyclopediaTestData):
 
 
 class CollectionAccessTests(EncyclopediaTestData):
-    def test_anonymous_collection_page_redirects_to_directory(self):
+    def test_anonymous_collection_page_redirects_to_login(self):
+        # Guests go to Log in, and come back to their collections afterwards
         response = self.client.get(self.collection_url)
-        self.assertRedirects(response, self.index_url)
-        self.assertTrue(list(get_messages(response.wsgi_request)))
+        self.assertRedirects(response, reverse("profile:login") + "?next=" + self.collection_url, fetch_redirect_response=False)
 
     def test_collection_page_shows_first_collection_by_default(self):
         self.client.force_login(self.user)
@@ -458,3 +528,131 @@ class AdditionalFailurePathTests(EncyclopediaTestData):
         saved_ids = list(SavedPlant.objects.values_list("pk", flat=True))
         self.assertEqual(saved_ids[0], second.pk)
         self.assertEqual(saved_ids[1], first.pk)
+
+class PlantPageQuestionsAndEventsTests(EncyclopediaTestData):
+    """The "Questions about ..." and "Events growing ..." sections on a plant page (Figma Plant Guide)."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = reverse("encyclopedia:detail", args=[self.basil.slug])
+
+    def make_event(self, name, days, plant=None):
+        start = timezone.now() + timedelta(days=days)
+        return Event.objects.create(
+            name=name, description="Bring gloves", location="Kemang", start_time=start,
+            end_time=start + timedelta(hours=2), host=self.user, theme_plant=plant or self.basil,
+        )
+
+    def test_shows_newest_three_questions_with_answer_counts(self):
+        for title in ["First", "Second", "Third", "Fourth"]:
+            question = Question.objects.create(author=self.user, title=title, plant=self.basil)
+        Answer.objects.create(question=question, author=self.other_user, body="Pinch it")
+        Question.objects.create(author=self.user, title="About tomatoes", plant=self.tomato)
+        response = self.client.get(self.url)
+        questions = list(response.context["questions"])
+        self.assertEqual([q.title for q in questions], ["Fourth", "Third", "Second"])
+        self.assertEqual(questions[0].answer_count, 1)
+        self.assertEqual(response.context["question_total"], 4)
+        self.assertContains(response, "See all 4 questions")
+        self.assertNotContains(response, "About tomatoes")
+
+    def test_shows_only_upcoming_events_with_this_plant(self):
+        soon = self.make_event("Basil swap", 3)
+        later = self.make_event("Basil walk", 10)
+        self.make_event("Old basil day", -5)
+        self.make_event("Tomato day", 3, plant=self.tomato)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["plant_events"], [soon, later])
+        self.assertEqual(response.context["event_total"], 2)
+        self.assertContains(response, "Basil swap")
+        self.assertNotContains(response, "Old basil day")
+
+    def test_event_cards_know_if_the_user_is_going(self):
+        event = self.make_event("Basil swap", 3)
+        event.attendees.add(self.user)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertTrue(response.context["plant_events"][0].is_going)
+        self.assertIn("csrftoken", response.cookies)
+
+    def test_empty_sections_show_a_message(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, "No questions about sweet basil yet.")
+        self.assertContains(response, "No upcoming events with sweet basil yet.")
+        self.assertContains(response, f'?plant={self.basil.slug}')
+
+
+class FigmaDetailsTests(EncyclopediaTestData):
+    """Small details that match the Figma Encyclopedia and Plant Guide screens."""
+
+    def test_category_label_is_singular(self):
+        self.assertEqual(self.basil.category_label, "Herb")
+        self.assertEqual(Plant(category="").category_label, "Plant")
+
+    def test_cards_show_singular_category_and_icons(self):
+        response = self.client.get(self.index_url)
+        self.assertContains(response, ">Herb</p>")
+        self.assertNotContains(response, "☼")
+
+    def test_collection_count_uses_singular_for_one(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.index_url)
+        self.assertContains(response, "1 collection<")
+
+    def test_detail_page_has_figma_buttons(self):
+        response = self.client.get(reverse("encyclopedia:detail", args=[self.basil.slug]))
+        self.assertContains(response, "Save to collection")
+        self.assertContains(response, 'data-share-url="http://testserver/encyclopedia/')
+        self.assertContains(response, "js/share_link.js")
+        self.assertNotContains(response, "Browse plants")
+
+    def test_detail_page_hides_trefle_species_id(self):
+        self.basil.trefle_id = 64847
+        self.basil.save()
+        response = self.client.get(reverse("encyclopedia:detail", args=[self.basil.slug]))
+        self.assertNotContains(response, "Trefle species ID")
+
+
+class CollectionAjaxTests(EncyclopediaTestData):
+    """Collection actions answer fetch() calls with JSON (where to refresh from + the toast text), so the page doesn't reload."""
+
+    AJAX = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def test_create_collection_answers_ajax_with_json(self):
+        response = self.client.post(reverse("encyclopedia:create_collection"), {"name": "Window box"}, **self.AJAX)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        new = PlantCollection.objects.get(name="Window box")
+        self.assertEqual(data["url"], f"/encyclopedia/collection/?collection={new.pk}")
+        self.assertEqual(data["messages"], [{"text": 'Collection "Window box" created.', "level": "success"}])
+        # The toast was sent in the JSON, so it must not show again on the next page load
+        self.assertEqual(list(get_messages(self.client.get(self.collection_url).wsgi_request)), [])
+
+    def test_empty_name_comes_back_as_an_error_message(self):
+        response = self.client.post(reverse("encyclopedia:create_collection"), {"name": " "}, **self.AJAX)
+        self.assertEqual(response.json()["messages"][0]["level"], "error")
+
+    def test_save_plant_answers_ajax_with_json(self):
+        url = reverse("encyclopedia:toggle_saved", args=[self.basil.slug])
+        response = self.client.post(url, {"collection_id": self.collection.pk, "next": "/encyclopedia/"}, **self.AJAX)
+        self.assertEqual(response.json()["url"], "/encyclopedia/")
+        self.assertIn(self.basil, self.collection.plants.all())
+
+    def test_normal_form_post_still_redirects(self):
+        response = self.client.post(reverse("encyclopedia:create_collection"), {"name": "Porch"})
+        self.assertEqual(response.status_code, 302)
+
+    def test_pages_mark_forms_and_regions_for_ajax(self):
+        self.collection.plants.add(self.basil)
+        page = self.client.get(self.collection_url)
+        self.assertContains(page, "data-ajax-form", count=4)
+        self.assertContains(page, 'data-ajax-region="collections"')
+        self.assertContains(page, "js/ajax_forms.js")
+        detail = self.client.get(reverse("encyclopedia:detail", args=[self.basil.slug]))
+        self.assertContains(detail, 'data-ajax-region="save"')
+        directory = self.client.get(self.index_url)
+        self.assertContains(directory, 'data-ajax-region="results"')

@@ -1,7 +1,16 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
-from django.db.models import Q
+from django.contrib.auth.models import User
+from django.contrib.auth.views import redirect_to_login
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
+from growyourgarden.permissions import ajax_redirects
+from events.models import Event
+from events.views import filter_events, mark_going
 from plants.models import Plant
 
 from .models import PlantCollection, SavedPlant
@@ -342,6 +351,16 @@ def _require_authenticated(request):
         return False
     return True
 
+CATEGORY_PILLS = [("all", "All"), ("herbs", "Herb"), ("vegetables", "Vegetable"), ("flowers", "Flower")]
+DIFFICULTY_PILLS = [("easy", "Easy"), ("medium", "Medium"), ("hard", "Hard")]
+
+
+def filter_url(query, category, difficulty):
+    """The link for one filter pill. It keeps the other filters, so search + category + level work together."""
+    params = {"q": query, "category": "" if category == "all" else category, "difficulty": difficulty}
+    return "?" + urlencode({key: value for key, value in params.items() if value})
+
+
 
 def encyclopedia(request):
     """Show the searchable, filterable plant directory."""
@@ -358,36 +377,63 @@ def encyclopedia(request):
         )
     if category in {"herbs", "vegetables", "flowers"}:
         plants = plants.filter(category=category)
-    if difficulty in {"easy", "medium", "hard"}:
+    else:
+        category = "all"  # empty or unknown: show every category, and light up the "All" pill
+    if difficulty not in {"easy", "medium", "hard"}:
+        difficulty = ""
+
+    # How many plants each level has with the current search and category (before the level filter),
+    # so a level with 0 plants gets no pill
+    level_counts = dict(plants.values_list("difficulty").annotate(count=Count("id")))
+    if difficulty:
         plants = plants.filter(difficulty=difficulty)
+
+    category_pills = [
+        {"label": label, "url": filter_url(query, value, difficulty), "active": category == value}
+        for value, label in CATEGORY_PILLS
+    ]
+    # Level pills (Easy / Medium / Hard). Clicking the active one again turns it off.
+    difficulty_pills = [
+        {"label": label, "url": filter_url(query, category, "" if difficulty == value else value), "active": difficulty == value}
+        for value, label in DIFFICULTY_PILLS
+        if level_counts.get(value)
+    ]
 
     collections = PlantCollection.objects.none()
     saved_ids = set()
     if request.user.is_authenticated:
-        collections = PlantCollection.objects.filter(user=request.user)
+        collections = PlantCollection.objects.filter(user=request.user).prefetch_related("plants")
         saved_ids = set(
             PlantCollection.objects.filter(
                 user=request.user,
                 plants__isnull=False,
             ).values_list("plants__id", flat=True)
         )
+        
+    context = {
+        "plants": plants,
+        "query": query,
+        "category": category,
+        "difficulty": difficulty,
+        "category_pills": category_pills,
+        "difficulty_pills": difficulty_pills,
+        "saved_ids": saved_ids,
+        "collections": collections,
+        "plant_count": Plant.objects.count(),
+        "result_count": plants.count(),
+        # This page's address without ?partial=1, so "Save to collection" comes back to the full page
+        "page_url": request.path + filter_url(query, category, difficulty),
+    }
+    # ?partial=1 comes from encyclopedia_search.js: send only the pills and cards, it swaps them into the page
+    if request.GET.get("partial") == "1":
+        return render(request, "plant_results.html", context)
+    return render(request, "encyclopedia.html", context)
 
-    return render(
-        request, "encyclopedia.html", {
-            "plants": plants,
-            "query": query,
-            "category": category,
-            "difficulty": difficulty,
-            "saved_ids": saved_ids,
-            "collections": collections,
-            "plant_count": Plant.objects.count(),
-            "result_count": plants.count(),
-        },
-    )
 
-
+# ensure_csrf_cookie: the RSVP buttons on the event cards use fetch, which needs the csrftoken cookie
+@ensure_csrf_cookie
 def plant_detail(request, slug):
-    """Display a plant's detail page and its growing guide."""
+    """Display a plant's detail page, its growing guide, and the questions and events about it."""
     plant = get_object_or_404(Plant, slug=slug)
     collections = (
         PlantCollection.objects.filter(user=request.user)
@@ -399,10 +445,41 @@ def plant_detail(request, slug):
         if request.user.is_authenticated
         else set()
     )
+    
+    # "Questions about basil" (Figma Plant Guide): the 3 newest Community questions tagged with this plant.
+    # annotate(answer_count=...) counts the answers in the same query, select_related loads the author with it.
+    questions = (
+        plant.questions.select_related("author")
+        .annotate(answer_count=Count("answers"))
+        .order_by("-created_at")[:3]
+    )
+    question_total = plant.questions.count()
+
+    # "Events growing basil": the next 3 upcoming events with this theme plant, as normal event cards.
+    # Same upcoming rule and avatars/RSVP setup as the Events page (filter_events and mark_going from events/views.py).
+    events = filter_events(
+        Event.objects.defer("cover_image").select_related("theme_plant").prefetch_related(
+            Prefetch("attendees", queryset=User.objects.order_by("pk"))
+        ).filter(theme_plant=plant),
+        "upcoming",
+        request.user,
+    ).order_by("start_time")
+    event_total = events.count()
+    events = mark_going(list(events[:3]), request.user)
+
+    # "From the garden": the 3 newest Garden posts tagged with this plant
+    garden_posts = plant.garden_posts.defer("photo").select_related("author__profile")
+    garden_post_total = garden_posts.count()
 
     return render(
         request, "plant_detail.html", {
             "plant": plant,
+            "questions": questions,
+            "question_total": question_total,
+            "plant_events": events,
+            "event_total": event_total,
+            "garden_posts": garden_posts[:3],
+            "garden_post_total": garden_post_total,
             "is_saved": bool(saved_ids),
             "saved_collection_ids": saved_ids,
             "collections": collections,
@@ -412,6 +489,7 @@ def plant_detail(request, slug):
 
 
 @require_POST
+@ajax_redirects
 def toggle_saved(request, slug):
     """Add or remove a plant from the collection selected by the current user."""
     if not request.user.is_authenticated:
@@ -441,6 +519,7 @@ def toggle_saved(request, slug):
 
 
 @require_POST
+@ajax_redirects
 def create_collection(request):
     """Create a collection for the authenticated user."""
     if not _require_authenticated(request):
@@ -461,6 +540,7 @@ def create_collection(request):
 
 
 @require_POST
+@ajax_redirects
 def delete_collection(request, collection_id):
     """Delete one collection owned by the authenticated user."""
     if not _require_authenticated(request):
@@ -477,10 +557,12 @@ def delete_collection(request, collection_id):
     return redirect("encyclopedia:collection")
 
 
+@ajax_redirects
 def my_collection(request):
     """Show the user's collections and handle collection renaming."""
-    if not _require_authenticated(request):
-        return redirect("encyclopedia:index")
+    if not request.user.is_authenticated:
+        # Guests log in first and then come straight back here
+        return redirect_to_login(request.get_full_path(), reverse("profile:login"))
 
     collections = PlantCollection.objects.filter(user=request.user)
     active_id = request.GET.get("collection", "").strip()
@@ -513,6 +595,7 @@ def my_collection(request):
 
 
 @require_POST
+@ajax_redirects
 def remove_from_collection(request, slug):
     """Remove a plant from one collection and clean up its saved bookmark if needed."""
     if not request.user.is_authenticated:

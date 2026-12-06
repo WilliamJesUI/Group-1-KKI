@@ -251,3 +251,91 @@ A few things to know:
 - Taps go through a toast to whatever is under it, so a toast never blocks a button on phones.
 - Toasts appear behind an open popup (popovers sit on top of everything). Show the toast after the popup closes.
 - Toasts slide in from the right and slide back out when they leave, like the Figma prototype. People who turned on "reduce motion" get a plain fade instead. That's handled for you.
+
+
+## 13. "Are you sure?" pop-up before deleting
+
+Don't use the browser's `confirm()` box. It looks different on every browser and doesn't match Figma. Every page already has our own pop-up (`templates/confirm_delete_modal.html`, with the same look and animation as the Events delete pop-up). You open it in one of two ways.
+
+**From JavaScript (AJAX deletes).** `confirmDelete()` waits for the click and gives back `true` for "Yes, delete" and `false` for Cancel, Esc or a click outside. Your function must be `async`:
+
+```js
+deleteButton.addEventListener('click', async () => {
+    if (!await confirmDelete({ title: 'Delete this answer?', message: "This can't be undone." })) return;
+    // ... your fetch() that deletes it ...
+});
+```
+
+You can change the red button's text too: `confirmDelete({ title: 'Remove Sweet basil?', confirmLabel: 'Yes, remove' })`.
+
+**On a normal form, no JavaScript needed.** Add `data-confirm-title` (and optionally `data-confirm-message`) to the `<form>`. The form is only sent after "Yes, delete":
+
+```html
+<form method="post" action="{% url 'encyclopedia:delete_collection' item.id %}"
+      data-confirm-title="Delete this collection?"
+      data-confirm-message="Only the list goes away. The plants stay in the encyclopedia.">
+    {% csrf_token %}
+    <button type="submit">Delete</button>
+</form>
+```
+
+A few things to know:
+- "Cancel" is focused when it opens, so pressing Enter never deletes by accident.
+- The title and message are shown as plain text, so it's safe to put a user's own text (like a plant or collection name) in them.
+- This only asks. Your view must still check the user is allowed to delete (owner or moderator).
+## 14. Who can delete what (moderators)
+
+A **moderator** is any account with "Staff status" ticked in `/admin/` (Users, pick the user, tick the box). The rule for the whole site:
+
+- Everyone can edit and delete **their own** posts, comments, answers and so on.
+- Moderators can **delete anything** to keep the site clean (spam, rude stuff).
+- Moderators **can't edit** other people's words. Delete is fine, rewriting what someone said isn't.
+- Admin-only jobs (like picking the Garden "Plant of the week") are moderators only.
+
+The checks live in one place, `growyourgarden/permissions.py`, so every module works the same way:
+
+```python
+from growyourgarden.permissions import ajax_login_required, ajax_moderator_required, can_delete, is_moderator
+
+@require_POST
+@ajax_login_required("Please log in to delete this.")      # JSON 403 with this message when logged out
+def delete_answer(request, answer_id):
+    answer = get_object_or_404(Answer, pk=answer_id)
+    if not can_delete(request.user, answer.author):         # the author, or a moderator
+        return JsonResponse({"message": "You can only delete your own answers."}, status=403)
+    answer.delete()
+    return JsonResponse({"deleted": True})
+
+@require_POST
+@ajax_moderator_required("Only moderators can do this.")    # JSON 403 for everyone else
+def pin_post(request, post_id):
+    ...
+```
+
+In templates, show the Delete button with the same rule. In the view, set it on each item (`item.can_delete = can_delete(request.user, item.author)`) and use `{% if item.can_delete %}` in the template. The `message` in the JSON 403 works with `showToast()` (section 12), so the page can just show it.
+
+### What a moderator can do in each module
+
+| Module | Moderator can | Moderator can't |
+| --- | --- | --- |
+| Garden | Delete any post or comment, pick the "Plant of the week" | Edit someone else's post |
+| Events | Delete any event (the event page shows a "Moderator" box with only Delete) | Edit someone else's event |
+| Community | Delete any question (even one that already has answers, the answers go with it) and any answer | Edit someone else's question or answer |
+| Encyclopedia | Nothing extra. Saved plants and collections are private to each user | |
+| Achievements | Approve badge claims in `/admin/` (a plain staff user also needs the badge permissions ticked under **User permissions**, a superuser has them all) | See or change other people's goals (they're private) |
+
+### How to make someone a moderator
+
+1. Log in to `/admin/` with a superuser account.
+2. Go to **Users**, pick the user.
+3. Tick **Staff status**, then click **Save**.
+
+No superuser yet? Make one with `python manage.py createsuperuser`. A superuser is staff too, so they're a moderator straight away. Moderating on the site pages only needs Staff status, you don't need to tick any permissions for that.
+
+## 15. The landing page shows your module
+
+The home page at `/` (the `home` app) shows a small preview of every module: the newest Garden posts, the next events, a shelf of plants, the newest questions and the most claimed badges. It reads your tables in `home/services.py`, and only reads, never writes.
+
+- Each part is wrapped in `safely()`. If your table breaks, only your part shows an empty state, the rest of the page still loads.
+- If you rename a model field that the landing page uses (for example `Post.image_url`, `Event.start_time`, `Question.title`, `Milestone.icon`), run `python manage.py test home` before you push. Those tests break first and tell you what to fix.
+- Your URL names are used there too (`garden:show_garden`, `events:show_event`, `encyclopedia:detail`, `community:show_question_thread`, `achievements:show_achievements`). Keep the names the same.
