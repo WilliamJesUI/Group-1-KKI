@@ -47,7 +47,11 @@ class EncyclopediaAPITests(APITestCase):
         self.assertNotIn("fields", response.data[0])
 
     def test_plant_search_and_filters(self):
-        response = self.client.get(self.plant_list_url, {"q": "BASIL", "category": "herbs"})
+        # Use a distinctive phrase so pre-existing seeded basil plants do not
+        # make this test depend on the contents of the plant catalogue.
+        response = self.client.get(
+            self.plant_list_url, {"q": "API BASIL", "category": "herbs"}
+        )
         self.assertEqual([item["slug"] for item in response.data], ["api-basil"])
         self.assertEqual(
             self.client.get(self.plant_list_url, {"q": "not-found"}).data, []

@@ -30,6 +30,9 @@ class PlantSerializer(serializers.ModelSerializer):
 class PlantCollectionSerializer(serializers.ModelSerializer):
     """A user's collection, including a read-only representation of its plants."""
 
+    # A collection name must be supplied for creation and full replacement (PUT).
+    # PATCH remains partial because DRF ignores required fields in partial updates.
+    name = serializers.CharField(required=True, max_length=100)
     plants = PlantSerializer(many=True, read_only=True)
     plant_ids = serializers.PrimaryKeyRelatedField(
         source="plants",
