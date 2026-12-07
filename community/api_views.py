@@ -1,7 +1,7 @@
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -28,6 +28,7 @@ ANSWER_SORTS = {
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthorOrReadOnly])
 def question_detail(request, question_id):
     question = get_object_or_404(
@@ -64,6 +65,7 @@ def question_detail(request, question_id):
     return Response(serializer.data)
 
 @api_view(["GET", "HEAD", "POST"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthorOrReadOnly])
 def question_list(request):
     if request.method in ("GET", "HEAD"):
@@ -71,6 +73,7 @@ def question_list(request):
         pill = request.GET.get("filter", "latest")
         if pill not in QUESTION_SORTS:
             pill = "latest"
+
     
         # "mine" needs a logged-in user, otherwise fall back to the default
         if pill == "mine" and not request.user.is_authenticated:
@@ -116,6 +119,7 @@ def question_list(request):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 @api_view(["GET", "HEAD", "POST"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthorOrReadOnly])
 def answers_for_question(request, question_id):
     question = get_object_or_404(Question, id=question_id)
@@ -159,6 +163,7 @@ def answers_for_question(request, question_id):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthorOrReadOnly])
 def answer_detail(request, answer_id):
     answer = get_object_or_404(
@@ -199,6 +204,7 @@ def toggle_vote(obj, user):
 
 
 @api_view(["POST"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def question_vote(request, question_id):
     question = get_object_or_404(Question, id=question_id)
@@ -206,6 +212,7 @@ def question_vote(request, question_id):
 
 
 @api_view(["POST"])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def answer_vote(request, answer_id):
     answer = get_object_or_404(Answer, id=answer_id)
