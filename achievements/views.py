@@ -9,12 +9,13 @@ from django.views.decorators.http import require_POST
 from plants.models import Plant
 from achievements.forms import GoalForm, ProgressLogForm
 from achievements.models import ClaimedBadge, Goal, Milestone
-from achievements.services import build_milestones, can_claim, check_in_today, get_metric
-
+from achievements.services import build_milestones, can_claim, check_in_today, get_metric, record_progress
+from django.db.models import F
 
 
 @ensure_csrf_cookie
 def show_achievements(request):
+    #counts how many milestones are unlocked, in progress, and total. Also shows the user's current streak, thriving plants, and posts shared. If a plant filter is selected, only milestones for that plant are shown.
     user = request.user
     selected_plant_slug = request.GET.get("plant", "")
 
@@ -49,6 +50,13 @@ def show_achievements(request):
         card["milestone"].plant.slug == selected_plant_slug
     ]
 
+    goals_counters = (
+        Goal.objects.filter(user=user)
+        .annotate(total_done=Coalesce(Sum("logs__amount"), 0))
+        .filter(total_done__gte=F("target"))
+        .count()
+    )
+
     context = {
         "unlocked": unlocked,
         "total": total,
@@ -58,7 +66,7 @@ def show_achievements(request):
         "stats": [
             {"icon": "img/icons/ach-award.svg", "value": unlocked, "label": "Badges unlocked"},
             {"icon": "img/icons/ach-sprout.svg", "value": get_metric(user, "checkin_streak"), "label": "Day garden streak"},
-            {"icon": "img/icons/ach-leaf.svg", "value": get_metric(user, "plants_thriving"), "label": "Plants thriving"},
+            {"icon": "img/icons/ach-leaf.svg", "value": goals_counters, "label": "Goals thriving"},
             {"icon": "img/icons/ach-users.svg", "value": get_metric(user, "posts_shared"), "label": "Posts shared"},
         ],
         "cards": shown,
@@ -167,6 +175,12 @@ def log_progress_ajax(request, goal_id):
     log.save()
     # The page redraws the card from these numbers and shows the toast, so no reload is needed
     # Texts from the toast frames in Figma ("3 of 5 done. Keep going!")
+    
+    log.save()
+    record_progress(request.user, "harvests_logged", log.amount)
+    if goal.plant.slug == "tomato":
+        record_progress(request.user, "tomato_harvests", log.amount)
+
     done_text = f"{goal.done} of {goal.target} done."
     toast = ("Goal complete", f"{done_text} You did it!") if goal.is_complete else ("Progress saved", f"{done_text} Keep going!")
     return JsonResponse({

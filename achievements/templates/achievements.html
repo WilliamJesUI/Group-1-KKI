@@ -4,8 +4,22 @@
 {% block title %}Achievements - Grow Your Garden{% endblock title %}
 
 {% block content %}
-<h1 class="font-display text-[32px] leading-tight">Achievements</h1>
-<p class="mt-1.5 text-ink-soft">Your badges, streaks and progress</p>
+<div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+        <h1 class="font-display text-[32px] leading-tight">Achievements</h1>
+        <p class="mt-1.5 text-ink-soft">Your badges, streaks and progress</p>
+    </div>
+    
+    {# Tombol Check-In Harian di pojok kanan atas #}
+    {% if user.is_authenticated %}
+    <form method="post" action="{% url 'achievements:check_in' %}">
+        {% csrf_token %}
+        <button type="submit" class="rounded-full border-2 border-ink bg-brand px-5 py-2.5 text-xs font-extrabold text-white hover:bg-brand-hover transition duration-150 ease-out active:scale-[0.97]">
+            Check In Today 🌿
+        </button>
+    </form>
+    {% endif %}
+</div>
 
 {# Hero: headline on the left, badge progress card on the right #}
 <section class="mt-8 flex flex-col gap-8 rounded-3xl border-2 border-ink bg-butter p-6 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
