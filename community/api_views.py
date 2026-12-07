@@ -8,6 +8,8 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.response import Response
 
 from .models import Question, Answer
+from plants.models import Plant
+
 from .serializers import AnswerSerializer, QuestionSerializer
 from .permissions import IsAuthorOrReadOnly
 
@@ -217,3 +219,9 @@ def question_vote(request, question_id):
 def answer_vote(request, answer_id):
     answer = get_object_or_404(Answer, id=answer_id)
     return Response(toggle_vote(answer, request.user))
+
+# GET /events/api/plants/  the theme plant choices for the app's Host an event form
+@api_view(["GET"])
+def community_plant_choices(request):
+    plants = Plant.objects.order_by("name").values("id", "slug", "name")
+    return Response(list(plants))

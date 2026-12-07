@@ -9,4 +9,5 @@ urlpatterns = [
     path("answers/<int:answer_id>/", api_views.answer_detail, name="answer-detail"),
     path("questions/<int:question_id>/vote/", api_views.question_vote, name="question-vote"),
     path("answers/<int:answer_id>/vote/", api_views.answer_vote, name="answer-vote"),
+    path("plants/", api_views.community_plant_choices, name="plant-choices"),
 ]
