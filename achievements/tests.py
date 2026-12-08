@@ -11,7 +11,7 @@ from achievements.forms import GoalForm, ProgressLogForm
 from garden.models import Post
 from plants.models import Plant
 from achievements.models import CheckIn, ClaimedBadge, Goal, Milestone, ProgressLog
-from achievements.services import can_claim, check_in_today, current_streak, get_metric, record_progress
+from achievements.services import build_milestones, can_claim, check_in_today, current_streak, get_metric, record_progress
 
 
 def make_plant(name="Cherry tomato", category="vegetables"):
@@ -90,7 +90,8 @@ class PageTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertContains(response, "Claim badge")
-        # One plant finishes First Sprout and also starts Herb Garden (1 of 3), so two are in progress
+        # A plain counter finishes First Sprout, and opening the page starts 7 Day Streak (day 1 of 7).
+        # Herb Garden only counts real herbs, so it stays at 0.
         self.assertEqual(response.context["milestones_in_progress"], 2)
 
     def test_progress_percent_rounds_down(self):
@@ -183,6 +184,26 @@ class ClaimTests(TestCase):
     def test_claim_only_accepts_post(self):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def ajax(self):
+        return self.client.post(self.url, headers={"x-requested-with": "XMLHttpRequest"})
+
+    def test_ajax_claim_answers_with_json(self):
+        record_progress(self.user, "plants_added")
+        self.client.force_login(self.user)
+        response = self.ajax()
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["state"], "PENDING")
+        self.assertTrue(response.json()["message"].startswith("Claim submitted!"))
+        again = self.ajax()
+        self.assertEqual((again.status_code, again.json()["state"]), (200, "PENDING"))
+
+    def test_ajax_claim_errors(self):
+        self.assertEqual(self.ajax().status_code, 403)
+        self.client.force_login(self.user)
+        response = self.ajax()
+        self.assertEqual((response.status_code, response.json()["state"]), (400, ""))
+        self.assertIn("Not ready yet", response.json()["message"])
 
 
 class CheckInViewTests(TestCase):
@@ -343,8 +364,9 @@ class GoalViewTests(TestCase):
         response = self.client.post(reverse("achievements:create_goal"), {**self.data, "title": "Water basil"})
         self.assertEqual(response.status_code, 201)
         self.assertTrue(Goal.objects.filter(user=self.user, title="Water basil").exists())
-        self.assertIn("Goal started", self.json_messages(response)[0])
-        self.assertIn("Log progress on it whenever you can.", self.json_messages(response)[0])
+        self.assertEqual(response.json()["message"], "Goal started\nLog progress on it whenever you can.")
+        # The page adds the new card from this, so it shows without a refresh
+        self.assertEqual(response.json()["goal"]["title"], "Water basil")
 
     def test_create_with_errors_returns_them_as_json(self):
         self.client.force_login(self.user)
@@ -457,3 +479,98 @@ class GoalViewTests(TestCase):
         self.assertContains(response, "Pending approval")
         self.assertNotContains(response, "Claim badge")
         self.assertEqual(response.context["unlocked"], 0)
+
+
+class GoodNeighborWordingTests(TestCase):
+    """Good Neighbor counts answers written (answering one question twice counts as 2), so the text must say answers."""
+
+    def test_good_neighbor_says_answers(self):
+        badge = Milestone.objects.get(slug="good-neighbor")
+        self.assertEqual(badge.description, "Write 10 answers")
+
+    def test_metric_label_says_answers(self):
+        self.assertEqual(dict(Milestone.METRIC_CHOICES)["answers_given"], "Answers written")
+
+
+class PlantMilestoneTests(TestCase):
+    """Milestones tied to a plant or a category only count that plant or category,
+    and posting a plant in the Garden counts as adding it to your garden."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="will", password="pass12345")
+        self.basil = make_plant("Basil", "herbs")
+        self.mint = make_plant("Mint", "herbs")
+        self.rose = make_plant("Rose", "flowers")
+        self.tomato = make_plant("Tomato", "vegetables")
+        self.first_sprout = Milestone.objects.get(slug="first-sprout")
+        self.herb_garden = Milestone.objects.get(slug="herb-garden")
+        self.tomato_time = Milestone.objects.get(slug="tomato-time")
+        self.tomato_time.plant = self.tomato
+        self.tomato_time.save()
+
+    def progress(self, milestone):
+        card = next(c for c in build_milestones(self.user) if c["milestone"].pk == milestone.pk)
+        return card["percent"]
+
+    def test_garden_post_with_a_plant_counts_as_adding_it(self):
+        Post.objects.create(author=self.user, caption="My basil", plant=self.basil)
+        self.assertEqual(self.progress(self.first_sprout), 100)
+
+    def test_herb_garden_only_counts_herbs(self):
+        for plant in (self.basil, self.mint, self.rose):
+            Post.objects.create(author=self.user, caption="look", plant=plant)
+        # 2 of 3 herbs: the rose doesn't count
+        self.assertEqual(self.progress(self.herb_garden), 66)
+        Post.objects.create(author=self.user, caption="parsley", plant=make_plant("Parsley", "herbs"))
+        self.assertEqual(self.progress(self.herb_garden), 100)
+        self.assertTrue(can_claim(self.user, self.herb_garden))
+
+    def test_tomato_time_only_counts_tomato_goals(self):
+        basil_goal = Goal.objects.create(user=self.user, title="Basil", plant=self.basil, target=5)
+        ProgressLog.objects.create(goal=basil_goal, amount=3)
+        self.assertEqual(self.progress(self.tomato_time), 0)
+        tomato_goal = Goal.objects.create(user=self.user, title="Tomatoes", plant=self.tomato, target=5)
+        ProgressLog.objects.create(goal=tomato_goal, amount=3)
+        self.assertEqual(self.progress(self.tomato_time), 100)
+
+
+class DailyCheckInTests(TestCase):
+    """The day streak needs check-ins, so opening the Achievements page checks you in for today."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("streaky", password="pw")
+        self.url = reverse("achievements:show_achievements")
+
+    def test_visiting_the_page_checks_you_in_once_a_day(self):
+        self.client.force_login(self.user)
+        self.client.get(self.url)
+        self.client.get(self.url)
+        self.assertEqual(CheckIn.objects.filter(user=self.user, date=timezone.localdate()).count(), 1)
+        self.assertEqual(current_streak(self.user), 1)
+
+    def test_visitors_are_not_checked_in(self):
+        self.client.get(self.url)
+        self.assertEqual(CheckIn.objects.count(), 0)
+
+    def test_page_explains_how_the_streak_works(self):
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(self.url), "Opening this page once a day checks you in")
+
+
+class LiveMilestoneRefreshTests(TestCase):
+    """After logging progress (or any goal change) the badges, stats and milestones refresh without a reload.
+    achievements_goals.js reloads these marked parts of the page with ajax_forms.js."""
+
+    def test_page_marks_the_parts_that_refresh(self):
+        user = User.objects.create_user("lia", password="pw")
+        self.client.force_login(user)
+        response = self.client.get(reverse("achievements:show_achievements"))
+        for region in ("growth", "stats", "milestones"):
+            self.assertContains(response, f'data-ajax-region="{region}"')
+
+    def test_goal_cards_refresh_after_an_edit(self):
+        # Editing a goal changes its "x of y done" text and reason, so the goal list reloads too
+        user = User.objects.create_user("lia", password="pw")
+        self.client.force_login(user)
+        response = self.client.get(reverse("achievements:show_achievements"))
+        self.assertContains(response, 'data-ajax-region="goals"')

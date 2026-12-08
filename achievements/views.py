@@ -18,6 +18,9 @@ def show_achievements(request):
     #counts how many milestones are unlocked, in progress, and total. Also shows the user's current streak, thriving plants, and posts shared. If a plant filter is selected, only milestones for that plant are shown.
     user = request.user
     selected_plant_slug = request.GET.get("plant", "")
+    # Opening this page once a day is the check-in that keeps the day streak going
+    if user.is_authenticated:
+        check_in_today(user)
 
     cards = build_milestones(user)
 
@@ -89,21 +92,25 @@ def show_achievements(request):
 def claim_badge(request, slug):
     milestone = get_object_or_404(Milestone, slug=slug)
     if not request.user.is_authenticated:
-        messages.error(request, "Log in first\nYou need an account to claim badges.")
-        return redirect("achievements:show_achievements")
-
-    existing = ClaimedBadge.objects.filter(user=request.user, milestone=milestone).first()
-    if existing and existing.status == "PENDING":
-        messages.info(request, f"Pending\nYour claim for {milestone.title} is waiting for admin approval.")
-    elif existing and existing.status == "REJECTED":
-        messages.error(request, f"Claim rejected\nYour claim for {milestone.title} was not approved.")
-    elif existing:
-        messages.info(request, f"Already unlocked\nYou already have {milestone.title}.")
-    elif not can_claim(request.user, milestone):
-        messages.error(request, "Not ready yet\nFinish the milestone first.")
+        level, text, status = messages.ERROR, "Log in first\nYou need an account to claim badges.", 403
     else:
-        ClaimedBadge.objects.create(user=request.user, milestone=milestone)
-        messages.success(request, f"Claim submitted!\nWaiting for admin approval to unlock {milestone.title}.")
+        existing = ClaimedBadge.objects.filter(user=request.user, milestone=milestone).first()
+        if existing and existing.status == "PENDING":
+            level, text, status = messages.INFO, f"Pending\nYour claim for {milestone.title} is waiting for admin approval.", 200
+        elif existing and existing.status == "REJECTED":
+            level, text, status = messages.ERROR, f"Claim rejected\nYour claim for {milestone.title} was not approved.", 400
+        elif existing:
+            level, text, status = messages.INFO, f"Already unlocked\nYou already have {milestone.title}.", 200
+        elif not can_claim(request.user, milestone):
+            level, text, status = messages.ERROR, "Not ready yet\nFinish the milestone first.", 400
+        else:
+            ClaimedBadge.objects.create(user=request.user, milestone=milestone)
+            level, text, status = messages.SUCCESS, f"Claim submitted!\nWaiting for admin approval to unlock {milestone.title}.", 201
+    # achievements_claim.js sends the form with fetch, so it gets JSON and updates the card without a reload
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        state = existing.status if request.user.is_authenticated and existing else ("PENDING" if status == 201 else "")
+        return JsonResponse({"message": text, "state": state}, status=status)
+    messages.add_message(request, level, text)
     return redirect("achievements:show_achievements")
 
 @require_POST
@@ -138,9 +145,12 @@ def create_goal_ajax(request):
         goal = form.save(commit=False)
         goal.user = request.user
         goal.save()
+        # The page adds the card itself (achievements_goals.js), so it needs the goal back, not a reload.
         # The text before \n is the toast's title, the rest is the smaller message under it
-        messages.success(request, "Goal started\nLog progress on it whenever you can.")
-        return JsonResponse({"id": goal.id}, status=201)
+        return JsonResponse(
+            {"id": goal.id, "goal": serialize_goal(goal), "message": "Goal started\nLog progress on it whenever you can."},
+            status=201,
+        )
     return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
 
 
