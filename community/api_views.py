@@ -53,10 +53,8 @@ def question_detail(request, question_id):
         )
 
     if request.method == "DELETE":
-        if not question.answers.exists():
-            question.delete()
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        return Response({"detail": "This question already has answers, so it can't be deleted."}, status=status.HTTP_409_CONFLICT)
+        question.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     serializer = QuestionSerializer(
         question, data=request.data, partial=request.method == "PATCH",
