@@ -14,6 +14,7 @@ from django.views.generic import FormView, TemplateView, UpdateView
 
 from accounts.forms import DeleteAccountForm, EditProfileForm, LoginForm, RegisterForm
 from accounts.models import Profile, ProfileImage
+from accounts.profile_stats import get_profile_stats_data
 
 
 class RegisterView(FormView):
@@ -71,7 +72,6 @@ def format_count(number):
 # Sample content copied from the Figma profile page, so the whole page can be checked before the Garden and
 # Achievements modules exist. It is shown only while PROFILE_DEMO_DATA = True in settings.py.
 # All photos are already credited in docs/CREDITS.md (Garden posts and Plants rows).
-DEMO_STATS = (12, 1200, 8, 6)
 DEMO_BADGES = [
     {"name": "First sprout", "tone": "bg-brand-soft", "icon": "img/icons/ach-sprout.svg"},
     {"name": "Green thumb", "tone": "bg-pink", "icon": "img/icons/ach-award.svg"},
@@ -90,26 +90,14 @@ def demo_data_on():
 
 
 def get_profile_stats(user):
-    # The four numbers in the stats bar. Garden posts and appreciations come from the Garden app, achievements
-    # from the Achievements app. Plants growing is 0 until that module is connected, for example:
-    #   plants_growing = UserPlant.objects.filter(user=user).count()
-    # (apps are imported here so they don't import each other when Django starts)
-    from achievements.models import ClaimedBadge
-    from garden.models import Post
-
-    garden_posts = Post.objects.filter(author=user).count()
-    # Appreciations = every like on any of this user's posts
-    appreciations = Post.likes.through.objects.filter(post__author=user).count()
-    # Only badges the user has pressed "Claim badge" for count, same as on the Achievements page
-    achievements = ClaimedBadge.objects.filter(user=user, status="APPROVED").count()
-    plants_growing = 0
-    if demo_data_on():
-        garden_posts, appreciations, achievements, plants_growing = DEMO_STATS
+    # Format the shared raw counts for the website stats bar. The API uses the
+    # same helper but keeps the values numeric.
+    stats = get_profile_stats_data(user)
     return [
-        (format_count(garden_posts), "Garden posts"),
-        (format_count(appreciations), "Appreciations"),
-        (format_count(achievements), "Achievements"),
-        (format_count(plants_growing), "Plants growing"),
+        (format_count(stats["garden_posts"]), "Garden posts"),
+        (format_count(stats["appreciations"]), "Appreciations"),
+        (format_count(stats["achievements"]), "Achievements"),
+        (format_count(stats["plants_growing"]), "Plants growing"),
     ]
 
 

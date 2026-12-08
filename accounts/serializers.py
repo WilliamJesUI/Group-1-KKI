@@ -194,16 +194,9 @@ class ProfileSerializer(serializers.ModelSerializer):
     def get_stats(self, profile):
         # Plain numbers (the website page shows them as "1.2k"). Imported here so apps don't import each other
         # when Django starts, same as get_profile_stats() in views.py.
-        from achievements.models import ClaimedBadge
-        from garden.models import Post
+        from accounts.profile_stats import get_profile_stats_data
 
-        user = profile.user
-        return {
-            "garden_posts": Post.objects.filter(author=user).count(),
-            "appreciations": Post.likes.through.objects.filter(post__author=user).count(),
-            "achievements": ClaimedBadge.objects.filter(user=user, status="APPROVED").count(),
-            "plants_growing": 0,  # until the plants module is connected, same as the website
-        }
+        return get_profile_stats_data(profile.user)
 
     # ---- writing ----
 
