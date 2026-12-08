@@ -1,9 +1,10 @@
-from django.urls import path
+from django.urls import include, path
 from achievements.views import check_in, claim_badge, delete_goal, show_achievements, create_goal_ajax, edit_goal_ajax, log_progress_ajax
 
 app_name = 'achievements'
 
 urlpatterns = [
+    path("api/v1/achievements/", include("achievements.api_urls")),
     path('', show_achievements, name='show_achievements'),
     path('check-in/', check_in, name='check_in'),
     path('goals/create/', create_goal_ajax, name='create_goal'),
