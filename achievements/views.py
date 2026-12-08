@@ -53,12 +53,14 @@ def show_achievements(request):
         card["milestone"].plant.slug == selected_plant_slug
     ]
 
-    goals_counters = (
-        Goal.objects.filter(user=user)
-        .annotate(total_done=Coalesce(Sum("logs__amount"), 0))
-        .filter(total_done__gte=F("target"))
-        .count()
-    )
+    goals_counters = 0
+    if user.is_authenticated:
+        goals_counters = (
+            Goal.objects.filter(user=user)
+            .annotate(total_done=Coalesce(Sum("logs__amount"), 0))
+            .filter(total_done__gte=F("target"))
+            .count()
+        )
 
     context = {
         "unlocked": unlocked,

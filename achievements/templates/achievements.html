@@ -40,7 +40,7 @@
             <p class="text-[10px] font-black uppercase tracking-[0.08em] text-brand">Your progress</p>
             <p class="font-extrabold">{{ unlocked }} of {{ total }} badges</p>
             <div class="mt-1.5 h-2 rounded-full bg-surface" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ unlocked }}" aria-label="Badges unlocked">
-                <div class="h-full rounded-full bg-brand" style="width: {{ progress_percent }}%"></div>
+                <div class="h-full rounded-full bg-brand" data-progress-percent="{{ progress_percent }}"></div>
             </div>
             <p class="mt-1.5 text-xs text-ink-soft">{{ remaining }} more to unlock</p>
         </div>
@@ -93,7 +93,7 @@
                 <h3 class="font-display text-xl leading-tight">{{ card.milestone.title }}</h3>
                 <p class="text-xs text-ink-soft">{{ card.milestone.description }}</p>
                 <div class="mt-2 h-2 rounded-full bg-brand-tint" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.percent }}" aria-label="{{ card.milestone.title }} progress">
-                    <div class="h-full rounded-full bg-brand" style="width: {{ card.percent }}%"></div>
+                    <div class="h-full rounded-full bg-brand" data-progress-percent="{{ card.percent }}"></div>
                 </div>
                 <p class="mt-1.5 text-xs text-ink-soft">{{ card.percent }}% complete</p>
             </div>
@@ -119,6 +119,7 @@
 </section>
 {% include "goals_section.html" %}
 {% include "goal_modals.html" %}
+<script src="{% static 'js/achievements_progress.js' %}"></script>
 <script src="{% static 'js/plant_picker.js' %}"></script>
 <script src="{% static 'js/achievements_goals.js' %}"></script>
 <script src="{% static 'js/achievements_claim.js' %}"></script>

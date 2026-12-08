@@ -30,6 +30,8 @@ def own_profile(user):
 def auth_response(user, request, status_code=status.HTTP_200_OK):
     token, _ = Token.objects.get_or_create(user=user)
     profile = ProfileSerializer(own_profile(user), context={"request": request}).data
+    # This response is sent after successful registration/login, so the caller is the account owner.
+    profile["email"] = user.email
     return Response({"token": token.key, "user": profile}, status=status_code)
 
 
