@@ -5,9 +5,10 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.contrib.auth.models import User
 from django.db import models
 
-
+# what is stored in the database for the achievements module. Milestone defines what a milestone counts, UserMetric tracks user progress, ClaimedBadge manages badge claims, CheckIn records daily check-ins, Goal represents user goals, and ProgressLog logs progress towards those goals.
 class Milestone(models.Model):
     # What a milestone counts. Other modules add to these counters with services.record_progress().
+
     # "checkin_streak" is the exception: it is worked out from the CheckIn table.
     METRIC_CHOICES = [
         ("plants_added", "Plants added"),
@@ -63,6 +64,7 @@ class UserMetric(models.Model):
 
 
 class ClaimedBadge(models.Model):
+    # One row per user per milestone. The status is PENDING until an admin approves it, then it becomes APPROVED. If the user deletes the milestone from their garden before approval, it becomes REJECTED.
     STATUS_CHOICES = [
         ('PENDING', 'Pending Approval'),
         ('APPROVED', 'Approved'),

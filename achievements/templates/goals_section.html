@@ -27,7 +27,7 @@
                 <div class="h-2 rounded-full bg-brand-tint" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ goal.percent }}" aria-label="{{ goal.title }} progress">
                     <div class="h-full rounded-full bg-brand" style="width: {{ goal.percent }}%"></div>
                 </div>
-                <p class="mt-1.5 text-xs text-ink-soft"><span data-done>{{ goal.done }}</span> of {{ goal.target }} done</p>
+                <p class="mt-1.5 text-xs text-ink-soft"><span data-done>{{ goal.done }}</span> of {{ goal.target }} done {{goal.percent}}%</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <button type="button" data-goal-log data-url="{% url 'achievements:log_progress' goal.id %}" class="{% if goal.is_complete %}hidden {% endif %}rounded-full border-2 border-ink bg-brand px-4 py-2 text-[13px] font-extrabold text-white hover:bg-brand-hover">Log progress</button>
