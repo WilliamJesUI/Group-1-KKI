@@ -39,10 +39,11 @@ class GoalAPITest(APITestCase):
     # ---- login required ----
 
     def test_anonymous_is_rejected(self):
-        self.assertEqual(self.client.get(self.list_url).status_code, 403)
-        self.assertEqual(self.client.post(self.list_url, self.payload, format="json").status_code, 403)
-        self.assertEqual(self.client.get(self.detail_url).status_code, 403)
-        self.assertEqual(self.client.post(self.log_url, {"amount": 1}, format="json").status_code, 403)
+        # Token login is the first authenticator, so DRF answers 401 (not 403)
+        self.assertEqual(self.client.get(self.list_url).status_code, 401)
+        self.assertEqual(self.client.post(self.list_url, self.payload, format="json").status_code, 401)
+        self.assertEqual(self.client.get(self.detail_url).status_code, 401)
+        self.assertEqual(self.client.post(self.log_url, {"amount": 1}, format="json").status_code, 401)
 
     # ---- only my own goals ----
 

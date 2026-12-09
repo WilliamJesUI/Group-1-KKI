@@ -2,7 +2,7 @@ from django.db.models import Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import (
     api_view, authentication_classes, permission_classes,
 )
@@ -30,7 +30,7 @@ def own_goals(user):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsGoalOwner])
 def goal_list(request):
     if request.method in ("GET", "HEAD"):
@@ -50,7 +50,7 @@ def goal_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsGoalOwner])
 def goal_detail(request, goal_id):
     goal = get_object_or_404(own_goals(request.user), pk=goal_id)
@@ -72,7 +72,7 @@ def goal_detail(request, goal_id):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsGoalOwner])
 def goal_log(request, goal_id):
     # Plain queryset (no annotation) so goal.done is recalculated after saving the log.
@@ -104,7 +104,7 @@ def goal_log(request, goal_id):
 
 
 @api_view(["GET", "HEAD"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([AllowAny])
 def milestone_list(request):
     # Visitors can read; they just see 0% everywhere (build_milestones handles anonymous users).
@@ -119,7 +119,7 @@ def milestone_list(request):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes([TokenAuthentication, SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def milestone_claim(request, slug):
     # Same rules as claim_badge in views.py
