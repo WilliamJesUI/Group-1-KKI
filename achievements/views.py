@@ -189,7 +189,8 @@ def log_progress_ajax(request, goal_id):
     # Texts from the toast frames in Figma ("3 of 5 done. Keep going!")
     
     log.save()
-    record_progress(request.user, "harvests_logged", log.amount)
+    # harvests_logged is derived from ProgressLog rows in services.py.
+    # Do not also store it as a counter or get_metric() will count it twice.
     if goal.plant.slug == "tomato":
         record_progress(request.user, "tomato_harvests", log.amount)
 

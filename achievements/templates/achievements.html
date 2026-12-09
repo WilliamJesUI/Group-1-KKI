@@ -104,7 +104,7 @@
             {% elif card.pending %}
             <span class="shrink-0 rounded-full bg-butter px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em]">Pending approval</span>
             {% elif card.ready %}
-            <form method="post" action="{% url 'achievements:claim_badge' card.milestone.slug %}" class="shrink-0" data-claim-form>
+            <form method="post" action="{% url 'achievements:claim_badge' card.milestone.slug %}" class="shrink-0" data-claim-form data-slug="{{ card.milestone.slug }}">
                 {% csrf_token %}
                 <button type="submit" class="rounded-full border-2 border-ink bg-brand-tint px-4 py-2 text-[11px] font-black uppercase tracking-[0.08em] hover:bg-brand-soft">Claim badge</button>
             </form>
@@ -119,8 +119,19 @@
 </section>
 {% include "goals_section.html" %}
 {% include "goal_modals.html" %}
+{# Endpoint addresses are kept in HTML so JavaScript tooling does not parse Django tags as JS. #}
+<div id="achievements-api-config" hidden
+     data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}"
+     data-goals="{% url 'achievements:achievements_api:goal-list' %}"
+     data-goal="{% url 'achievements:achievements_api:goal-detail' 0 %}"
+     data-goal-log="{% url 'achievements:achievements_api:goal-log' 0 %}"
+     data-claim="{% url 'achievements:achievements_api:milestone-claim' 'slug-placeholder' %}"></div>
 <script src="{% static 'js/achievements_progress.js' %}"></script>
+<script src="{% static 'js/achievements_template.js' %}"></script>
 <script src="{% static 'js/plant_picker.js' %}"></script>
-<script src="{% static 'js/achievements_goals.js' %}"></script>
-<script src="{% static 'js/achievements_claim.js' %}"></script>
+<script src="{% static 'js/achievements_api.js' %}"></script>
+<script src="{% static 'js/achievements_goals_api.js' %}"></script>
+<script src="{% static 'js/achievements_claim_api.js' %}"></script>
+{# To go back to the old JsonResponse endpoints, replace the three API scripts above with: #}
+{# achievements_goals.js and achievements_claim.js #}
 {% endblock content %}
