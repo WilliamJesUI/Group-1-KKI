@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import (
     api_view, authentication_classes, permission_classes,
 )
@@ -12,6 +12,10 @@ from plants.models import Plant
 from .models import PlantCollection
 from .permissions import IsCollectionOwner
 from .serializers import PlantCollectionSerializer, PlantSerializer
+
+
+# Token authentication is used by the Flutter app; sessions remain available to the web API.
+COLLECTION_AUTH = [TokenAuthentication, SessionAuthentication]
 
 
 @api_view(["GET", "HEAD"])
@@ -50,7 +54,7 @@ def plant_detail(request, slug):
 
 
 @api_view(["GET", "HEAD", "POST"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes(COLLECTION_AUTH)
 @permission_classes([IsAuthenticated])
 def collection_list(request):
     """List only the signed-in user's collections, or create a new one."""
@@ -73,7 +77,7 @@ def collection_list(request):
 
 
 @api_view(["GET", "HEAD", "PUT", "PATCH", "DELETE"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes(COLLECTION_AUTH)
 @permission_classes([IsAuthenticated])
 def collection_detail(request, collection_id):
     """Retrieve, update, or delete a collection owned by the current user."""
@@ -105,7 +109,7 @@ def collection_detail(request, collection_id):
 
 
 @api_view(["POST", "DELETE"])
-@authentication_classes([SessionAuthentication])
+@authentication_classes(COLLECTION_AUTH)
 @permission_classes([IsAuthenticated])
 def collection_plant(request, collection_id, slug):
     """Add a plant to a collection with POST, or remove it with DELETE."""
@@ -126,3 +130,13 @@ def collection_plant(request, collection_id, slug):
         PlantCollectionSerializer(collection, context={"request": request}).data,
         status=status.HTTP_200_OK,
     )
+
+
+@api_view(["POST"])
+@authentication_classes([TokenAuthentication])
+@permission_classes([IsAuthenticated])
+def api_logout(request):
+    """Revoke the token used by the mobile client."""
+    if request.auth is not None:
+        request.auth.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)

@@ -33,7 +33,7 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-y=^b&m2xwj27yo4j)e45o4*3sr
 # Debug pages on your laptop, hidden on PWS (PRODUCTION=True there)
 DEBUG = not PRODUCTION
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "william-jesiel-growyourgarden.pws.cs.ui.ac.id"]
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "10.0.2.2", "william-jesiel-growyourgarden.pws.cs.ui.ac.id"]
 
 # PWS serves the site over https but hands requests to Django as plain http, so Django needs to be told
 # this https address is ours. Without it every POST (forms and fetch) gets a 403 on PWS.
