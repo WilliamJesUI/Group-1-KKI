@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from events.forms import MAX_COVER_SIZE, detect_image_type
 from events.models import Event
 from plants.models import Plant
 
@@ -18,6 +19,10 @@ class EventSerializer(serializers.ModelSerializer):
     cover_url = serializers.SerializerMethodField()
     going_count = serializers.SerializerMethodField()
     is_going = serializers.SerializerMethodField()
+    # A photo picked on the phone, sent as multipart/form-data. Saved into cover_image like the website does.
+    cover_upload = serializers.FileField(write_only=True, required=False, allow_null=True)
+    # true removes the uploaded photo
+    remove_cover = serializers.BooleanField(write_only=True, required=False, default=False)
 
     class Meta:
         model = Event
@@ -25,6 +30,7 @@ class EventSerializer(serializers.ModelSerializer):
             "id", "name", "description", "what_to_bring", "location", "start_time", "end_time",
             "theme_plant", "theme_plant_name", "cover_photo_url",
             "host", "status", "cover_url", "going_count", "is_going",
+            "cover_upload", "remove_cover",
         ]
 
     def get_cover_url(self, event):
@@ -44,6 +50,36 @@ class EventSerializer(serializers.ModelSerializer):
         if url and not url.startswith("https://"):
             raise serializers.ValidationError("Please paste a full image link, starting with https://")
         return url
+
+    def validate_cover_upload(self, upload):
+        # Same checks as the website form: under 2 MB, and really a JPG, PNG or WebP
+        if not upload:
+            return None
+        if upload.size > MAX_COVER_SIZE:
+            raise serializers.ValidationError("That photo is too big. Please pick one under 2 MB.")
+        data = upload.read()
+        image_type = detect_image_type(data)
+        if image_type is None:
+            raise serializers.ValidationError("Please pick a JPG, PNG or WebP photo.")
+        return {"data": data, "type": image_type}
+
+    def save_cover(self, validated_data):
+        # Turns cover_upload / remove_cover into the model's cover_image fields
+        cover = validated_data.pop("cover_upload", None)
+        remove = validated_data.pop("remove_cover", False)
+        if cover:
+            validated_data["cover_image"] = cover["data"]
+            validated_data["cover_image_type"] = cover["type"]
+        elif remove:
+            validated_data["cover_image"] = None
+            validated_data["cover_image_type"] = ""
+        return validated_data
+
+    def create(self, validated_data):
+        return super().create(self.save_cover(validated_data))
+
+    def update(self, instance, validated_data):
+        return super().update(instance, self.save_cover(validated_data))
 
     def validate(self, data):
         # On PATCH only some fields are sent, so fall back to what the event already has

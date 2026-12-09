@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -11,6 +12,10 @@ from plants.models import Plant
 
 from django.conf import settings
 from django.test import TestCase
+
+
+# The first bytes of a real PNG file, enough for detect_image_type
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 
 def later(days=2):
@@ -100,6 +105,30 @@ class EventListAPITests(EventAPITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("cover_photo_url", response.data)
 
+    def test_uploaded_cover_is_saved(self):
+        self.client.force_authenticate(self.other)
+        photo = SimpleUploadedFile("cover.png", PNG_BYTES, content_type="image/png")
+        response = self.client.post(self.list_url, event_data(cover_upload=photo), format="multipart")
+        self.assertEqual(response.status_code, 201)
+        event = Event.objects.get(pk=response.data["id"])
+        self.assertEqual(event.cover_image_type, "image/png")
+        self.assertIn(f"/events/{event.id}/cover/", response.data["cover_url"])
+        self.assertNotIn("cover_upload", response.data)
+
+    def test_cover_that_is_not_an_image_is_refused(self):
+        self.client.force_authenticate(self.other)
+        fake = SimpleUploadedFile("cover.png", b"not a photo", content_type="image/png")
+        response = self.client.post(self.list_url, event_data(cover_upload=fake), format="multipart")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("cover_upload", response.data)
+
+    def test_cover_over_2_mb_is_refused(self):
+        self.client.force_authenticate(self.other)
+        big = SimpleUploadedFile("cover.png", PNG_BYTES + b"0" * (2 * 1024 * 1024), content_type="image/png")
+        response = self.client.post(self.list_url, event_data(cover_upload=big), format="multipart")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("2 MB", str(response.data["cover_upload"]))
+
 
 class EventDetailAPITests(EventAPITestCase):
     def test_anyone_can_read_one_event(self):
@@ -119,6 +148,29 @@ class EventDetailAPITests(EventAPITestCase):
         self.event.refresh_from_db()
         self.assertEqual(self.event.name, "Tomato Night")
         self.assertEqual(self.event.location, "UI")
+
+    def test_host_can_patch_with_photo_and_empty_fields(self):
+        # The app sends every field as text with a photo, and empty means "no value"
+        self.client.force_authenticate(self.host)
+        photo = SimpleUploadedFile("cover.png", PNG_BYTES, content_type="image/png")
+        data = {"name": "Tomato Night", "end_time": "", "theme_plant": "", "cover_photo_url": "", "cover_upload": photo}
+        response = self.client.patch(self.detail_url, data, format="multipart")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.name, "Tomato Night")
+        self.assertIsNone(self.event.end_time)
+        self.assertEqual(self.event.cover_image_type, "image/png")
+
+    def test_host_can_remove_uploaded_cover(self):
+        self.event.cover_image = PNG_BYTES
+        self.event.cover_image_type = "image/png"
+        self.event.save()
+        self.client.force_authenticate(self.host)
+        response = self.client.patch(self.detail_url, {"remove_cover": True}, format="multipart")
+        self.assertEqual(response.status_code, 200)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.cover_image_type, "")
+        self.assertEqual(response.data["cover_url"], "")
 
     def test_other_user_cannot_patch(self):
         self.client.force_authenticate(self.other)
