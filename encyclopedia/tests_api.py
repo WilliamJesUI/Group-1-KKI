@@ -68,14 +68,15 @@ class EncyclopediaAPITests(APITestCase):
         )
 
     def test_anonymous_user_cannot_list_or_create_collections(self):
+        # Token auth is the first authenticator, so DRF answers 401 instead of 403.
         self.assertEqual(
             self.client.get(self.collection_list_url).status_code,
-            status.HTTP_403_FORBIDDEN,
+            status.HTTP_401_UNAUTHORIZED,
         )
         response = self.client.post(
             self.collection_list_url, {"name": "Guest list"}, format="json"
         )
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(PlantCollection.objects.count(), 1)
 
     def test_user_only_sees_own_collections(self):
